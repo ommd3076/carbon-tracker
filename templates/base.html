@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Carbon Tracker{% endblock %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner spinner-lg"></div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+  <div class="sidebar-backdrop" onclick="closeSidebar()"></div>
+
+  <div class="app visible">
+    <div class="sidebar">
+      <div class="logo">carbon<span>/track</span></div>
+      <nav>
+        {% if is_admin %}
+          <a href="{{ url_for('admin_overview_page') }}" class="nav-item {% if active == 'admin_overview' %}active{% endif %}">
+            <span class="nav-icon">◎</span> Overview
+          </a>
+          <a href="{{ url_for('admin_reports_page') }}" class="nav-item {% if active == 'admin_reports' %}active{% endif %}">
+            <span class="nav-icon">↗</span> Reports
+          </a>
+          <a href="{{ url_for('admin_users_page') }}" class="nav-item {% if active == 'admin_users' %}active{% endif %}">
+            <span class="nav-icon">≡</span> Users
+          </a>
+          <a href="{{ url_for('admin_factors_page') }}" class="nav-item {% if active == 'admin_factors' %}active{% endif %}">
+            <span class="nav-icon">⚙</span> Factors
+          </a>
+          <a href="{{ url_for('admin_logs_page') }}" class="nav-item {% if active == 'admin_logs' %}active{% endif %}">
+            <span class="nav-icon">📋</span> Activity logs
+          </a>
+        {% else %}
+          <a href="{{ url_for('dashboard_page') }}" class="nav-item {% if active == 'dashboard' %}active{% endif %}">
+            <span class="nav-icon">◎</span> Dashboard
+            {% if unread_alerts is defined and unread_alerts > 0 %}
+            <span class="notif">{{ unread_alerts }}</span>
+            {% endif %}
+          </a>
+          <a href="{{ url_for('log_page') }}" class="nav-item {% if active == 'log' %}active{% endif %}">
+            <span class="nav-icon">+</span> Log activity
+          </a>
+          <a href="{{ url_for('history_page') }}" class="nav-item {% if active == 'history' %}active{% endif %}">
+            <span class="nav-icon">≡</span> History
+          </a>
+          <a href="{{ url_for('weekly_page') }}" class="nav-item {% if active == 'weekly' %}active{% endif %}">
+            <span class="nav-icon">📅</span> Weekly summary
+          </a>
+          <a href="{{ url_for('monthly_page') }}" class="nav-item {% if active == 'monthly' %}active{% endif %}">
+            <span class="nav-icon">📊</span> Monthly summary
+          </a>
+          <a href="{{ url_for('reports_page') }}" class="nav-item {% if active == 'reports' %}active{% endif %}">
+            <span class="nav-icon">↗</span> Reports
+          </a>
+          <a href="{{ url_for('tips_page') }}" class="nav-item {% if active == 'tips' %}active{% endif %}">
+            <span class="nav-icon">✦</span> Tips
+          </a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="user-chip">{{ user_name }}</div>
+        <a href="{{ url_for('logout_page') }}" class="nav-item" style="color:var(--red)">
+          <span class="nav-icon">←</span> Sign out
+        </a>
+      </div>
+    </div>
+
+    <div class="main">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    toast({{ message|tojson }}, {{ category|tojson }});
+    {% endfor %}
+    {% endwith %}
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

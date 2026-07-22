@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Log Activity — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Log activity</div>
+  <div class="page-sub">Record your weekly fuel usage or monthly energy consumption</div>
+
+  <div class="panel">
+    <div class="log-grid">
+      <div class="form-group">
+        <label>Activity type</label>
+        <select id="logFactor" required>
+          <option value="">Select activity...</option>
+          {% for f in factors %}
+          <option value="{{ f.factor_id }}">{{ f.activity_name }} ({{ f.unit }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Quantity</label>
+        <input type="number" id="logQty" placeholder="e.g. 120" min="0.1" step="0.1" required>
+      </div>
+      <div class="form-group">
+        <label>Log type</label>
+        <select id="logType">
+          <option value="Weekly">Weekly (fuel)</option>
+          <option value="Monthly">Monthly (energy)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Period (week / month number)</label>
+        <input type="number" id="logPeriod" placeholder="e.g. 22 or 5" min="1" max="52" required>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="submitLogForm()">Log activity</button>
+
+    <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--border)">
+      <div class="panel-title">CO₂ reference</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Activity</th><th>Unit</th><th>kg CO₂ per unit</th></tr></thead>
+          <tbody>
+            {% for f in factors %}
+            <tr>
+              <td>{{ f.activity_name }}</td>
+              <td>{{ f.unit }}</td>
+              <td><span class="badge badge-green">{{ f.co2_per_unit }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function submitLogForm() {
+  var factorId = parseInt(document.getElementById('logFactor').value);
+  var qty = parseFloat(document.getElementById('logQty').value);
+  var logType = document.getElementById('logType').value;
+  var period = parseInt(document.getElementById('logPeriod').value);
+  if (!factorId) return toast('Please select an activity type', 'warning');
+  if (!qty || qty <= 0) return toast('Quantity must be a positive number', 'warning');
+  if (!period || period < 1) return toast('Please enter a valid period (1-52)', 'warning');
+  if (logType === 'Weekly' && period > 52) return toast('Weekly period must be 1-52', 'warning');
+  if (logType === 'Monthly' && period > 12) return toast('Monthly period must be 1-12', 'warning');
+  showLoading();
+  var res = await api('/api/logs', 'POST', {
+    factor_id: factorId, quantity: qty, log_type: logType,
+    log_year: new Date().getFullYear(), log_period: period
+  });
+  hideLoading();
+  if (res.error) return toast(res.error, 'error');
+  toast('Activity logged successfully!');
+  document.getElementById('logFactor').value = '';
+  document.getElementById('logQty').value = '';
+  document.getElementById('logPeriod').value = '';
+}
+</script>
+{% endblock %}

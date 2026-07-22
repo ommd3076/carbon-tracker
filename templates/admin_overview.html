@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Admin Overview — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Admin overview <span class="admin-badge">admin</span></div>
+  <div class="page-sub">System management dashboard</div>
+  <div class="stats-grid">
+    <div class="stat-card green">
+      <div class="stat-label">Total users</div>
+      <div><span class="stat-value">{{ user_count }}</span></div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-label">Pending reports</div>
+      <div><span class="stat-value">{{ pending_reports }}</span></div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Total logs</div>
+      <div><span class="stat-value">{{ total_logs }}</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total CO₂ (all users)</div>
+      <div><span class="stat-value">{{ total_co2_all }}</span><span class="stat-unit">kg</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Quick navigation</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a href="{{ url_for('admin_users_page') }}" class="btn btn-secondary btn-sm">Manage users</a>
+      <a href="{{ url_for('admin_logs_page') }}" class="btn btn-secondary btn-sm">View all logs</a>
+      <a href="{{ url_for('admin_reports_page') }}" class="btn btn-secondary btn-sm">Review reports</a>
+      <a href="{{ url_for('admin_factors_page') }}" class="btn btn-secondary btn-sm">Manage factors</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

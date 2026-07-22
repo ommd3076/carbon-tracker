@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}History — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Activity history</div>
+  <div class="page-sub">All your logged entries</div>
+
+  <div class="panel" style="margin-bottom:20px">
+    <div class="panel-title">Search &amp; filter</div>
+    <form method="GET" action="{{ url_for('history_page') }}" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div class="form-group" style="margin:0;flex:1;min-width:140px">
+        <label>Search activity</label>
+        <input type="text" name="search" placeholder="e.g. Vehicle, Electricity..." value="{{ search or '' }}">
+      </div>
+      <div class="form-group" style="margin:0;min-width:120px">
+        <label>Type</label>
+        <select name="type">
+          <option value="">All types</option>
+          <option value="Weekly" {{ 'selected' if filter_type == 'Weekly' }}>Weekly</option>
+          <option value="Monthly" {{ 'selected' if filter_type == 'Monthly' }}>Monthly</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;min-width:120px">
+        <label>Category</label>
+        <select name="category">
+          <option value="">All categories</option>
+          {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if filter_category == c }}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;min-width:100px">
+        <label>Period</label>
+        <input type="number" name="month" placeholder="e.g. 5" min="1" max="52" value="{{ filter_month or '' }}">
+      </div>
+      <div style="display:flex;gap:6px">
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-sm">Clear</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Activity</th><th>Category</th><th>Qty</th><th>CO₂ (kg)</th><th>Period</th><th>Type</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% if logs %}
+            {% for l in logs %}
+            {% set ef = l.emission_factors or {} %}
+            {% set cat = ef.emission_categories.category_name if ef.emission_categories else '—' %}
+            <tr class="animate-row" style="animation-delay:{{ loop.index0 * 0.02 }}s">
+              <td>{{ ef.activity_name if ef.activity_name else '—' }}</td>
+              <td><span class="badge badge-gray">{{ cat }}</span></td>
+              <td>{{ l.quantity }} {{ ef.unit if ef.unit else '' }}</td>
+              <td>{{ '%.2f'|format(l.co2_emitted|float) }}</td>
+              <td>{{ 'Week' if l.log_type == 'Weekly' else 'Month' }} {{ l.log_period }}</td>
+              <td><span class="badge {{ 'badge-green' if l.log_type == 'Weekly' else 'badge-amber' }}">{{ l.log_type }}</span></td>
+              <td>
+                <button class="btn btn-secondary btn-xs" onclick='editLog({{ l|tojson }})'>Edit</button>
+                <button class="btn btn-danger btn-xs" style="margin-left:4px" onclick="deleteLog('{{ l.log_id }}')">Delete</button>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="7">
+              <div class="empty">
+                <div class="empty-icon">📝</div>
+                <div class="empty-text">No logs yet</div>
+                <div class="empty-sub">Go to Log Activity to add your first entry</div>
+              </div>
+            </td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if logs %}
+    <div style="margin-top:12px;font-size:12px;color:var(--muted)">
+      Showing {{ logs|length }} {{ 'filtered ' if search or filter_type or filter_category or filter_month else '' }}entries
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Edit Log Modal -->
+<div class="modal-backdrop" id="editModalBackdrop" onclick="closeEditModal()"></div>
+<div class="modal-backdrop" id="editModal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">Edit activity log</div>
+    <div class="modal-sub">Update the details of this entry</div>
+    <input type="hidden" id="editLogId">
+    <div class="form-group">
+      <label>Activity type</label>
+      <select id="editFactor">
+        {% for f in factors %}
+        <option value="{{ f.factor_id }}">{{ f.activity_name }} ({{ f.unit }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Quantity</label>
+      <input type="number" id="editQty" placeholder="e.g. 120" min="0.1" step="0.1">
+    </div>
+    <div class="form-group">
+      <label>Log type</label>
+      <select id="editLogType">
+        <option value="Weekly">Weekly (fuel)</option>
+        <option value="Monthly">Monthly (energy)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Period (week / month number)</label>
+      <input type="number" id="editPeriod" placeholder="e.g. 22 or 5" min="1" max="52">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditLog()">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="confirm-overlay" id="deleteConfirmBackdrop" onclick="closeDeleteConfirm()"></div>
+<div class="confirm-overlay" id="deleteConfirmModal">
+  <div class="modal" onclick="event.stopPropagation()" style="max-width:380px;text-align:center">
+    <div class="empty-icon" style="font-size:32px;margin-bottom:8px">⚠️</div>
+    <div class="modal-title" style="font-size:16px">Delete activity log?</div>
+    <div class="modal-sub">This action cannot be undone. The CO₂ summary will be recalculated.</div>
+    <input type="hidden" id="deleteLogId">
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn btn-secondary" onclick="closeDeleteConfirm()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDeleteLog()">Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editLog(log) {
+  document.getElementById('editLogId').value = log.log_id;
+  document.getElementById('editFactor').value = log.factor_id;
+  document.getElementById('editQty').value = log.quantity;
+  document.getElementById('editLogType').value = log.log_type;
+  document.getElementById('editPeriod').value = log.log_period;
+  document.getElementById('editModal').classList.add('active');
+  document.getElementById('editModalBackdrop').classList.add('active');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('active');
+  document.getElementById('editModalBackdrop').classList.remove('active');
+}
+
+async function saveEditLog() {
+  var logId = document.getElementById('editLogId').value;
+  var body = {
+    factor_id: parseInt(document.getElementById('editFactor').value),
+    quantity: parseFloat(document.getElementById('editQty').value),
+    log_type: document.getElementById('editLogType').value,
+    log_period: parseInt(document.getElementById('editPeriod').value),
+    log_year: new Date().getFullYear()
+  };
+  if (!body.factor_id || !body.quantity || !body.period) return toast('Please fill all fields', 'warning');
+  if (body.quantity <= 0) return toast('Quantity must be positive', 'warning');
+  showLoading();
+  var res = await api('/api/logs/' + logId, 'PUT', body);
+  hideLoading();
+  if (res.error) return toast(res.error, 'error');
+  toast('Activity log updated');
+  closeEditModal();
+  setTimeout(function() { location.reload(); }, 1000);
+}
+
+function deleteLog(logId) {
+  document.getElementById('deleteLogId').value = logId;
+  document.getElementById('deleteConfirmModal').classList.add('active');
+  document.getElementById('deleteConfirmBackdrop').classList.add('active');
+}
+
+function closeDeleteConfirm() {
+  document.getElementById('deleteConfirmModal').classList.remove('active');
+  document.getElementById('deleteConfirmBackdrop').classList.remove('active');
+}
+
+async function confirmDeleteLog() {
+  var logId = document.getElementById('deleteLogId').value;
+  showLoading();
+  var res = await api('/api/logs/' + logId, 'DELETE');
+  hideLoading();
+  if (res.error) return toast(res.error, 'error');
+  toast('Activity log deleted');
+  closeDeleteConfirm();
+  setTimeout(function() { location.reload(); }, 1000);
+}
+</script>
+{% endblock %}

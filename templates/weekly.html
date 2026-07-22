@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Weekly Summary — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Weekly summary</div>
+  <div class="page-sub">Track your fuel usage week by week</div>
+
+  <div class="stats-grid">
+    <div class="stat-card green">
+      <div class="stat-label">Weeks tracked</div>
+      <div><span class="stat-value">{{ total_weeks }}</span></div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Total entries</div>
+      <div><span class="stat-value">{{ total_logs }}</span></div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-label">Total CO₂</div>
+      <div><span class="stat-value">{{ total_co2|round(1) }}</span><span class="stat-unit">kg</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Weekly trend</div>
+    <div>
+      {% if weekly_trend %}
+        {% set trend_vals = weekly_trend|map(attribute='total_co2')|list %}
+        {% set max_t = trend_vals|max if trend_vals else 0 %}
+        {% if max_t == 0 %}{% set max_t = 1 %}{% endif %}
+        <div class="trend-bars">
+          {% for t in weekly_trend %}
+          <div class="trend-col">
+            <div class="trend-bar" style="height:{{ [((t.total_co2 / max_t) * 70)|round(0)|int, 4]|max }}px"></div>
+            <div class="trend-lbl">W{{ t.week }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty" style="padding:16px;font-size:12px">No trend data</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Week-by-week breakdown</div>
+    <div>
+      {% if weeks %}
+        <div class="card-grid three-col" style="margin-top:16px">
+          {% for w in weeks %}
+          <div class="summary-month has-data animate-fade-up" style="animation-delay:{{ loop.index0 * 0.05 }}s">
+            <div class="month-name">Week {{ w.week }}</div>
+            <div class="month-val" style="color:var(--green)">{{ w.total_co2|round(1) }} kg</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ w.log_count }} log{{ 's' if w.log_count != 1 else '' }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty">
+          <div class="empty-icon">📅</div>
+          <div class="empty-text">No weekly data yet</div>
+          <div class="empty-sub">Log your weekly fuel usage to see weekly summaries</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Reports — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Reports</div>
+  <div class="page-sub">Generate and submit emission reports</div>
+
+  <div class="panel">
+    <div class="panel-title">Generate new report</div>
+    <div class="log-grid">
+      <div class="form-group">
+        <label>Report type</label>
+        <select id="repType">
+          <option value="Monthly">Monthly</option>
+          <option value="Annual">Annual</option>
+          <option value="Custom">Custom</option>
+        </select>
+      </div>
+      <div></div>
+      <div class="form-group">
+        <label>From date</label>
+        <input type="date" id="repFrom" value="{{ today if today else '' }}">
+      </div>
+      <div class="form-group">
+        <label>To date</label>
+        <input type="date" id="repTo" value="{{ today if today else '' }}">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="submitReportForm()">Submit report</button>
+      {% if reports %}
+      <a href="{{ url_for('export_reports_csv') }}" class="btn btn-secondary btn-sm">Export CSV</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Your reports</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Type</th><th>From</th><th>To</th><th>CO₂ (kg)</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody>
+          {% if reports %}
+            {% for r in reports %}
+            <tr>
+              <td>{{ r.report_type }}</td>
+              <td>{{ r.from_date }}</td>
+              <td>{{ r.to_date }}</td>
+              <td>{{ '%.2f'|format(r.total_co2_kg|float) }}</td>
+              <td><span class="badge {{ 'badge-green' if r.status == 'Reviewed' else ('badge-amber' if r.status == 'Submitted' else 'badge-gray') }}">{{ r.status }}</span></td>
+              <td style="font-size:11px;color:var(--muted)">{{ r.created_at[:10] if r.created_at else '—' }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6">
+              <div class="empty">
+                <div class="empty-icon">📄</div>
+                <div class="empty-text">No reports yet</div>
+                <div class="empty-sub">Generate your first report above</div>
+              </div>
+            </td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function submitReportForm() {
+  var body = {
+    report_type: document.getElementById('repType').value,
+    from_date: document.getElementById('repFrom').value,
+    to_date: document.getElementById('repTo').value
+  };
+  if (!body.from_date || !body.to_date) return toast('Select date range', 'warning');
+  if (body.from_date > body.to_date) return toast('From date must be before To date', 'warning');
+  showLoading();
+  var res = await api('/api/reports', 'POST', body);
+  hideLoading();
+  if (res.error) return toast(res.error, 'error');
+  toast('Report submitted successfully');
+  setTimeout(function() { location.reload(); }, 1000);
+}
+</script>
+{% endblock %}

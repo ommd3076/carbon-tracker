@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Submitted Reports — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Submitted reports</div>
+  <div class="page-sub">Review and approve user reports</div>
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>User</th><th>Type</th><th>From</th><th>To</th><th>CO₂ (kg)</th><th>Action</th></tr></thead>
+        <tbody>
+          {% if reports %}
+            {% for r in reports %}
+            <tr>
+              <td>{{ r.user_name or '—' }}<br><span style="font-size:11px;color:var(--muted)">{{ r.user_email or '' }}</span></td>
+              <td>{{ r.report_type }}</td>
+              <td>{{ r.from_date }}</td>
+              <td>{{ r.to_date }}</td>
+              <td>{{ '%.2f'|format(r.total_co2_kg|float) }}</td>
+              <td><button class="btn btn-primary btn-sm" onclick="adminReviewReport({{ r.report_id }})">Review</button></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6"><div class="empty">No submitted reports</div></td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function adminReviewReport(id) {
+  showLoading();
+  await api('/api/admin/reports/' + id + '/review', 'POST');
+  hideLoading();
+  toast('Report reviewed');
+  setTimeout(function() { location.reload(); }, 1000);
+}
+</script>
+{% endblock %}

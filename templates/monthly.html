@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Monthly Summary — Carbon Tracker{% endblock %}
+
+{% set month_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Monthly summary</div>
+  <div class="page-sub">Track your energy consumption month by month</div>
+
+  <div class="stats-grid">
+    <div class="stat-card green">
+      <div class="stat-label">Yearly total</div>
+      <div><span class="stat-value">{{ yearly_total }}</span><span class="stat-unit">kg CO₂</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Annual target</div>
+      <div><span class="stat-value">{{ target_kg if target_kg else '—' }}</span><span class="stat-unit">kg</span></div>
+    </div>
+  </div>
+
+  {% if target_kg and yearly_total > 0 %}
+  <div class="panel">
+    <div class="panel-title">Progress towards target</div>
+    {% set pct = [(yearly_total / target_kg * 100)|round(0)|int, 100]|min %}
+    {% set bar_color = 'var(--red)' if pct > 80 else ('var(--amber)' if pct > 60 else 'var(--green)') %}
+    <div class="progress-bar"><div class="progress-fill" style="width:{{ pct }}%;background:{{ bar_color }}"></div></div>
+  </div>
+  {% endif %}
+
+  <div class="panel">
+    <div class="panel-title">Monthly breakdown</div>
+    {% set has_data = months|selectattr('log_count', 'gt', 0)|list|length > 0 %}
+    {% if has_data %}
+      <div class="three-col" style="gap:12px">
+        {% for m in months %}
+        {% set has = m.log_count > 0 %}
+        <div class="summary-month {{ 'has-data' if has }} animate-fade-up" style="animation-delay:{{ loop.index0 * 0.03 }}s">
+          <div class="month-name">{{ month_names[m.month - 1] }}</div>
+          {% if has %}
+            {% set co2_color = 'var(--red)' if m.total_co2 > 100 else ('var(--amber)' if m.total_co2 > 50 else 'var(--green)') %}
+            <div class="month-val" style="color:{{ co2_color }}">{{ m.total_co2|round(1) }} kg</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ m.log_count }} log{{ 's' if m.log_count != 1 else '' }}</div>
+          {% else %}
+            <div class="month-empty">—</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-icon">📊</div>
+        <div class="empty-text">No monthly data yet</div>
+        <div class="empty-sub">Log your energy consumption to see monthly summaries</div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if top_months %}
+  <div class="panel">
+    <div class="panel-title">Top emission months</div>
+    {% for m in top_months %}
+    <div class="quick-stat">
+      <div class="quick-stat-icon" style="background:var(--green-lt)">📈</div>
+      <div style="flex:1"><div class="quick-stat-text">{{ month_names[m.month - 1] }} {{ year }}</div></div>
+      <div class="quick-stat-val">{{ m.total_co2|round(1) }} kg</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

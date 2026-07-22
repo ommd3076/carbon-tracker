@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Tips — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Reduction tips</div>
+  <div class="page-sub">Personalized recommendations based on your highest-emission category</div>
+
+  {% if highest_category %}
+  <div class="panel" style="background:var(--green-lt);border-color:#b7ddc9">
+    <div style="font-size:13px;font-weight:500;color:var(--green)">
+      Based on your data, <strong>{{ highest_category }}</strong> is your highest emission category.
+      Focus on these tips first.
+    </div>
+  </div>
+  {% endif %}
+
+  {% if recommendations %}
+    {% for r in recommendations %}
+    <div class="rec-card {{ 'focus' if r.is_focus }}" style="animation-delay:{{ loop.index0 * 0.05 }}s">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <div class="rec-title" style="display:flex;align-items:center;gap:8px">
+          {% if r.is_focus %}<span class="rec-focus-badge">Top pick</span>{% endif %}
+          {{ r.title }}
+        </div>
+        <div class="rec-saving">-{{ r.saving_pct }}%</div>
+      </div>
+      <div class="rec-desc">{{ r.description }}</div>
+      <div class="rec-tag" style="margin-top:6px">{{ r.category_name }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="panel">
+      <div class="empty">
+        <div class="empty-icon">💡</div>
+        <div class="empty-text">No recommendations available</div>
+        <div class="empty-sub">Log some activities to get personalized tips</div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

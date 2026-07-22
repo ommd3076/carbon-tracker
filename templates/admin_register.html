@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Registration — Carbon Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <div class="toast-container" id="toastContainer"></div>
+  <div class="auth-wrap">
+    <div class="auth-card animate-scale">
+      <h1>Carbon Tracker</h1>
+      <p>Create the first admin account</p>
+      <div class="auth-tabs">
+        <a href="/login" class="auth-tab">Sign in</a>
+        <a href="/register" class="auth-tab">Register</a>
+        <a href="/admin/login" class="auth-tab active">Admin</a>
+      </div>
+      <form method="POST" action="/admin/register">
+        <div class="form-group">
+          <label>Full name</label>
+          <input type="text" name="name" placeholder="Admin Name" required>
+        </div>
+        <div class="form-group">
+          <label>Admin email</label>
+          <input type="email" name="email" placeholder="admin@carbontracker.com" required>
+        </div>
+        <div class="form-group">
+          <label>Password (min 6 characters)</label>
+          <input type="password" name="password" placeholder="choose a strong password" required minlength="6">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%">Create admin account</button>
+      </form>
+      <div style="text-align:center;margin-top:16px;font-size:12px;color:var(--muted)">
+        This page is only available before any admin exists.
+      </div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    toast({{ message|tojson }}, {{ category|tojson }});
+    {% endfor %}
+    {% endwith %}
+  </script>
+</body>
+</html>

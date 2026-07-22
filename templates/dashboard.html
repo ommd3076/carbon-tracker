@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Dashboard</div>
+  <div class="page-sub">Hello, {{ user_name.split(' ')[0] if user_name else 'there' }}</div>
+
+  <div class="stats-grid">
+    <div class="stat-card green">
+      <div class="stat-label">This month</div>
+      <div><span class="stat-value">{{ dashboard.total_co2_this_month }}</span><span class="stat-unit">kg CO₂</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Annual target</div>
+      <div><span class="stat-value">{{ dashboard.target_kg if dashboard.target_kg else '—' }}</span><span class="stat-unit">kg</span></div>
+    </div>
+    <div class="stat-card {{ 'amber' if dashboard.unread_alerts > 0 else '' }}">
+      <div class="stat-label">Unread alerts</div>
+      <div><span class="stat-value">{{ dashboard.unread_alerts }}</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Quick actions</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a href="{{ url_for('log_page') }}" class="btn btn-primary btn-sm">+ Add fuel log</a>
+      <a href="{{ url_for('log_page') }}" class="btn btn-primary btn-sm">+ Add electricity</a>
+      <a href="{{ url_for('log_page') }}" class="btn btn-primary btn-sm">+ Add LPG</a>
+      <a href="{{ url_for('reports_page') }}" class="btn btn-secondary btn-sm">View reports</a>
+      <a href="{{ url_for('history_page') }}" class="btn btn-secondary btn-sm">View history</a>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-title">Breakdown by category</div>
+      <div class="bar-chart">
+        {% set cats = dashboard.breakdown|dictsort(by='value', reverse=true) %}
+        {% if cats %}
+          {% set max_val = cats|map(attribute=1)|max %}
+          {% for cat, val in cats %}
+          <div class="bar-row" style="animation-delay:{{ loop.index0 * 0.08 }}s">
+            <div class="bar-label">{{ cat }}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:{{ (val / max_val * 100)|round(1) if max_val > 0 else 0 }}%"></div></div>
+            <div class="bar-val">{{ val|round(1) }} kg</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty">
+            <div class="empty-icon">📊</div>
+            <div class="empty-text">No data yet</div>
+            <div class="empty-sub">Log your first activity to see your breakdown</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Monthly trend</div>
+      <div class="trend-bars">
+        {% set trend_rev = dashboard.trend|reverse|list %}
+        {% if trend_rev %}
+          {% set trend_vals = trend_rev|map(attribute='total_co2')|list %}
+          {% set max_t = trend_vals|max if trend_vals else 0 %}
+          {% if max_t == 0 %}{% set max_t = 1 %}{% endif %}
+          {% for t in trend_rev %}
+          <div class="trend-col">
+            <div class="trend-bar" style="height:{{ [((t.total_co2 / max_t) * 70)|round(0)|int, 4]|max }}px;background:{{ 'var(--green)' if t.total_co2 > 0 else 'var(--border)' }}"></div>
+            <div class="trend-lbl">{{ t.month }}/{{ t.year % 100 }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty" style="font-size:12px;padding:20px">No trend data yet</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Recent alerts</div>
+    <div>
+      {% if dashboard.alerts %}
+        {% for a in dashboard.alerts %}
+        <div class="alert-item" style="animation-delay:{{ loop.index0 * 0.05 }}s">
+          <div class="alert-dot {{ 'read' if a.is_read else '' }}"></div>
+          <div>
+            <div class="alert-text">{{ a.alert_type }} — actual: {{ '%.1f'|format(a.actual_kg|float) }} kg, limit: {{ '%.1f'|format(a.threshold_kg|float) }} kg</div>
+            <div class="alert-time">{{ a.created_at[:10] }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty" style="padding:20px">
+          <div class="empty-text">No alerts</div>
+          <div class="empty-sub">You're within your limits</div>
+        </div>
+      {% endif %}
+    </div>
+    {% if dashboard.unread_alerts > 0 %}
+    <button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="markAlertsRead()">Mark all read</button>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Set annual CO₂ target</div>
+    <div class="form-inline">
+      <div class="form-group" style="margin:0;flex:1">
+        <label>Target (kg CO₂ per year)</label>
+        <input type="number" id="targetInput" placeholder="e.g. 500" min="1">
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="setTarget()">Save target</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function setTarget() {
+  var val = document.getElementById('targetInput').value;
+  if (!val || parseFloat(val) <= 0) return toast('Enter a valid target', 'warning');
+  showLoading();
+  await api('/api/targets', 'POST', { target_co2_kg: parseFloat(val) });
+  hideLoading();
+  toast('Annual target saved');
+  setTimeout(function() { location.reload(); }, 1000);
+}
+async function markAlertsRead() {
+  showLoading();
+  await api('/api/alerts/read', 'POST');
+  hideLoading();
+  toast('Alerts marked as read');
+  setTimeout(function() { location.reload(); }, 1000);
+}
+</script>
+{% endblock %}

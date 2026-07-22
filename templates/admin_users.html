@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Users — Carbon Tracker{% endblock %}
+
+{% block content %}
+<div class="animate-fade-up">
+  <div class="page-title">Registered users</div>
+  <div class="page-sub">All users in the system</div>
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>City</th><th>Joined</th></tr></thead>
+        <tbody>
+          {% if users %}
+            {% for u in users %}
+            <tr>
+              <td><strong>{{ u.name }}</strong></td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.city or '—' }}</td>
+              <td>{{ u.created_at[:10] if u.created_at else '—' }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="4"><div class="empty">No users</div></td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
