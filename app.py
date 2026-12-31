@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime
 from functools import wraps
 import hashlib
+import hmac
 import io
 import csv
 import secrets
@@ -49,7 +50,7 @@ DEMO_USERS = {
         "email": DEMO_USER_EMAIL,
         "city": "Mysuru",
         "created_at": demo_now,
-        "password": DEMO_PASSWORD,
+        "password": hashlib.sha256(DEMO_PASSWORD.encode()).hexdigest(),
     },
 }
 
@@ -59,7 +60,7 @@ DEMO_ADMINS = {
         "name": "Demo Admin",
         "email": DEMO_ADMIN_EMAIL,
         "created_at": demo_now,
-        "password": DEMO_PASSWORD,
+        "password": hashlib.sha256(DEMO_PASSWORD.encode()).hexdigest(),
     }
 }
 
@@ -152,7 +153,13 @@ def _hash_password(password: str) -> str:
 
 
 def _verify_password(password: str, hashed: str) -> bool:
-    return _hash_password(password) == hashed
+    if not isinstance(password, str) or not isinstance(hashed, str) or not password or not hashed:
+        return False
+    return hmac.compare_digest(_hash_password(password), hashed)
+
+
+def _public_user(user: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in user.items() if k != "password"}
 
 
 def _find_log_by_id(log_id: str, user_id: str | None = None) -> dict[str, Any] | None:
@@ -400,7 +407,7 @@ def login_post():
     password = request.form.get("password", "")
     for u in USERS.values():
         stored = u["password"]
-        if u["email"].lower() == email and (stored == password or _verify_password(password, stored)):
+        if u["email"].lower() == email and _verify_password(password, stored):
             session["user_id"] = u["user_id"]
             session["user_name"] = u["name"]
             flash("Welcome back!", "success")
@@ -453,7 +460,7 @@ def admin_login_post():
     password = request.form.get("password", "")
     for a in ADMINS.values():
         stored = a["password"]
-        if a["email"].lower() == email and (stored == password or _verify_password(password, stored)):
+        if a["email"].lower() == email and _verify_password(password, stored):
             session["admin_id"] = a["admin_id"]
             session["admin_name"] = a["name"]
             flash("Admin signed in", "success")
@@ -761,39 +768,39 @@ def admin_logs_page():
 def register():
     data = request.json or {}
     required = ["name", "email", "password", "city"]
-    if not all(k in data for k in required):
+    if not all(isinstance(data.get(k), str) and data.get(k).strip() for k in required):
         return _json_error("Missing fields", 400)
 
     # Check email uniqueness
     for u in USERS.values():
-        if u["email"].lower() == str(data["email"]).lower():
+        if u["email"].lower() == data["email"].strip().lower():
             return _json_error("Email already registered", 409)
 
     user_id = _next_id("u")
     USERS[user_id] = {
         "user_id": user_id,
-        "name": data["name"],
-        "email": data["email"],
+        "name": data["name"].strip(),
+        "email": data["email"].strip(),
         "password": _hash_password(data["password"]),
-        "city": data["city"],
+        "city": data["city"].strip(),
         "created_at": datetime.utcnow().isoformat(),
     }
     _ensure_user_storage(user_id)
 
     session["user_id"] = user_id
     session["user_name"] = USERS[user_id]["name"]
-    return jsonify({"message": "Registered successfully", "user": USERS[user_id]}), 201
+    return jsonify({"message": "Registered successfully", "user": _public_user(USERS[user_id])}), 201
 
 
 @app.route("/api/auth/login", methods=["POST"])
 def login():
     data = request.json or {}
-    email = str(data.get("email", "")).lower()
+    email = str(data.get("email", "")).strip().lower()
     password = data.get("password")
 
     for u in USERS.values():
         stored = u["password"]
-        if u["email"].lower() == email and (stored == password or _verify_password(password, stored)):
+        if u["email"].lower() == email and _verify_password(password, stored):
             session["user_id"] = u["user_id"]
             session["user_name"] = u["name"]
             return jsonify({"message": "Login successful", "user_id": u["user_id"], "name": u["name"]})
@@ -804,12 +811,12 @@ def login():
 @app.route("/api/auth/admin/login", methods=["POST"])
 def admin_login():
     data = request.json or {}
-    email = str(data.get("email", "")).lower()
+    email = str(data.get("email", "")).strip().lower()
     password = data.get("password")
 
     for a in ADMINS.values():
         stored = a["password"]
-        if a["email"].lower() == email and (stored == password or _verify_password(password, stored)):
+        if a["email"].lower() == email and _verify_password(password, stored):
             session["admin_id"] = a["admin_id"]
             session["admin_name"] = a["name"]
             return jsonify({"message": "Admin login successful", "admin_id": a["admin_id"], "admin_name": a["name"]})
